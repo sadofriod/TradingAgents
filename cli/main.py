@@ -26,6 +26,7 @@ from rich.rule import Rule
 
 from tradingagents.graph.trading_graph import TradingAgentsGraph
 from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents.i18n import t
 from cli.models import AnalystType
 from cli.utils import *
 
@@ -107,13 +108,13 @@ class MessageBuffer:
         if latest_section and latest_content:
             # Format the current section for display
             section_titles = {
-                "market_report": "Market Analysis",
-                "sentiment_report": "Social Sentiment",
-                "news_report": "News Analysis",
-                "fundamentals_report": "Fundamentals Analysis",
-                "investment_plan": "Research Team Decision",
-                "trader_investment_plan": "Trading Team Plan",
-                "final_trade_decision": "Portfolio Management Decision",
+                "market_report": t("report_market"),
+                "sentiment_report": t("report_sentiment"),
+                "news_report": t("report_news"),
+                "fundamentals_report": t("report_fundamentals"),
+                "investment_plan": t("report_research_decision"),
+                "trader_investment_plan": t("report_trading_plan"),
+                "final_trade_decision": t("report_portfolio_decision"),
             }
             self.current_report = (
                 f"### {section_titles[latest_section]}\n{latest_content}"
@@ -135,37 +136,37 @@ class MessageBuffer:
                 "fundamentals_report",
             ]
         ):
-            report_parts.append("## Analyst Team Reports")
+            report_parts.append(f"## {t('report_title_analyst')}")
             if self.report_sections["market_report"]:
                 report_parts.append(
-                    f"### Market Analysis\n{self.report_sections['market_report']}"
+                    f"### {t('report_market')}\n{self.report_sections['market_report']}"
                 )
             if self.report_sections["sentiment_report"]:
                 report_parts.append(
-                    f"### Social Sentiment\n{self.report_sections['sentiment_report']}"
+                    f"### {t('report_sentiment')}\n{self.report_sections['sentiment_report']}"
                 )
             if self.report_sections["news_report"]:
                 report_parts.append(
-                    f"### News Analysis\n{self.report_sections['news_report']}"
+                    f"### {t('report_news')}\n{self.report_sections['news_report']}"
                 )
             if self.report_sections["fundamentals_report"]:
                 report_parts.append(
-                    f"### Fundamentals Analysis\n{self.report_sections['fundamentals_report']}"
+                    f"### {t('report_fundamentals')}\n{self.report_sections['fundamentals_report']}"
                 )
 
         # Research Team Reports
         if self.report_sections["investment_plan"]:
-            report_parts.append("## Research Team Decision")
+            report_parts.append(f"## {t('report_title_research')}")
             report_parts.append(f"{self.report_sections['investment_plan']}")
 
         # Trading Team Reports
         if self.report_sections["trader_investment_plan"]:
-            report_parts.append("## Trading Team Plan")
+            report_parts.append(f"## {t('report_title_trading')}")
             report_parts.append(f"{self.report_sections['trader_investment_plan']}")
 
         # Portfolio Management Decision
         if self.report_sections["final_trade_decision"]:
-            report_parts.append("## Portfolio Management Decision")
+            report_parts.append(f"## {t('report_title_portfolio')}")
             report_parts.append(f"{self.report_sections['final_trade_decision']}")
 
         self.final_report = "\n\n".join(report_parts) if report_parts else None
@@ -194,9 +195,9 @@ def update_display(layout, spinner_text=None):
     # Header with welcome message
     layout["header"].update(
         Panel(
-            "[bold green]Welcome to TradingAgents CLI[/bold green]\n"
-            "[dim]© [Tauric Research](https://github.com/TauricResearch)[/dim]",
-            title="Welcome to TradingAgents",
+            f"[bold green]{t('welcome_description')}[/bold green]\n"
+            f"[dim]© {t('welcome_built_by')}[/dim]",
+            title=t("welcome_title"),
             border_style="green",
             padding=(1, 2),
             expand=True,
@@ -213,22 +214,22 @@ def update_display(layout, spinner_text=None):
         padding=(0, 2),  # Add horizontal padding
         expand=True,  # Make table expand to fill available space
     )
-    progress_table.add_column("Team", style="cyan", justify="center", width=20)
-    progress_table.add_column("Agent", style="green", justify="center", width=20)
-    progress_table.add_column("Status", style="yellow", justify="center", width=20)
+    progress_table.add_column(t("table_team"), style="cyan", justify="center", width=20)
+    progress_table.add_column(t("table_agent"), style="green", justify="center", width=20)
+    progress_table.add_column(t("table_status"), style="yellow", justify="center", width=20)
 
     # Group agents by team
     teams = {
-        "Analyst Team": [
-            "Market Analyst",
-            "Social Analyst",
-            "News Analyst",
-            "Fundamentals Analyst",
+        t("team_analyst"): [
+            t("agent_market"),
+            t("agent_social"),
+            t("agent_news"),
+            t("agent_fundamentals"),
         ],
-        "Research Team": ["Bull Researcher", "Bear Researcher", "Research Manager"],
-        "Trading Team": ["Trader"],
-        "Risk Management": ["Risky Analyst", "Neutral Analyst", "Safe Analyst"],
-        "Portfolio Management": ["Portfolio Manager"],
+        t("team_research"): [t("agent_bull"), t("agent_bear"), t("agent_research_mgr")],
+        t("team_trading"): [t("agent_trader")],
+        t("team_risk"): [t("agent_risky"), t("agent_neutral"), t("agent_safe")],
+        t("team_portfolio"): [t("agent_portfolio_mgr")],
     }
 
     for team, agents in teams.items():
@@ -237,7 +238,7 @@ def update_display(layout, spinner_text=None):
         status = message_buffer.agent_status[first_agent]
         if status == "in_progress":
             spinner = Spinner(
-                "dots", text="[blue]in_progress[/blue]", style="bold cyan"
+                "dots", text=f"[blue]{t('status_in_progress')}[/blue]", style="bold cyan"
             )
             status_cell = spinner
         else:
@@ -246,7 +247,8 @@ def update_display(layout, spinner_text=None):
                 "completed": "green",
                 "error": "red",
             }.get(status, "white")
-            status_cell = f"[{status_color}]{status}[/{status_color}]"
+            status_text = t(f"status_{status}")
+            status_cell = f"[{status_color}]{status_text}[/{status_color}]"
         progress_table.add_row(team, first_agent, status_cell)
 
         # Add remaining agents in team
@@ -254,7 +256,7 @@ def update_display(layout, spinner_text=None):
             status = message_buffer.agent_status[agent]
             if status == "in_progress":
                 spinner = Spinner(
-                    "dots", text="[blue]in_progress[/blue]", style="bold cyan"
+                    "dots", text=f"[blue]{t('status_in_progress')}[/blue]", style="bold cyan"
                 )
                 status_cell = spinner
             else:
@@ -263,14 +265,15 @@ def update_display(layout, spinner_text=None):
                     "completed": "green",
                     "error": "red",
                 }.get(status, "white")
-                status_cell = f"[{status_color}]{status}[/{status_color}]"
+                status_text = t(f"status_{status}")
+                status_cell = f"[{status_color}]{status_text}[/{status_color}]"
             progress_table.add_row("", agent, status_cell)
 
         # Add horizontal line after each team
         progress_table.add_row("─" * 20, "─" * 20, "─" * 20, style="dim")
 
     layout["progress"].update(
-        Panel(progress_table, title="Progress", border_style="cyan", padding=(1, 2))
+        Panel(progress_table, title=t("panel_progress"), border_style="cyan", padding=(1, 2))
     )
 
     # Messages panel showing recent messages and tool calls
@@ -283,10 +286,10 @@ def update_display(layout, spinner_text=None):
         show_lines=True,  # Keep horizontal lines
         padding=(0, 1),  # Add some padding between columns
     )
-    messages_table.add_column("Time", style="cyan", width=8, justify="center")
-    messages_table.add_column("Type", style="green", width=10, justify="center")
+    messages_table.add_column(t("table_time"), style="cyan", width=8, justify="center")
+    messages_table.add_column(t("table_type"), style="green", width=10, justify="center")
     messages_table.add_column(
-        "Content", style="white", no_wrap=False, ratio=1
+        t("table_content"), style="white", no_wrap=False, ratio=1
     )  # Make content column expand
 
     # Combine tool calls and messages
@@ -344,14 +347,12 @@ def update_display(layout, spinner_text=None):
 
     # Add a footer to indicate if messages were truncated
     if len(all_messages) > max_messages:
-        messages_table.footer = (
-            f"[dim]Showing last {max_messages} of {len(all_messages)} messages[/dim]"
-        )
+        messages_table.footer = t("msg_showing_messages", shown=max_messages, total=len(all_messages))
 
     layout["messages"].update(
         Panel(
             messages_table,
-            title="Messages & Tools",
+            title=t("panel_messages"),
             border_style="blue",
             padding=(1, 2),
         )
@@ -362,7 +363,7 @@ def update_display(layout, spinner_text=None):
         layout["analysis"].update(
             Panel(
                 Markdown(message_buffer.current_report),
-                title="Current Report",
+                title=t("panel_current_report"),
                 border_style="green",
                 padding=(1, 2),
             )
@@ -370,8 +371,8 @@ def update_display(layout, spinner_text=None):
     else:
         layout["analysis"].update(
             Panel(
-                "[italic]Waiting for analysis report...[/italic]",
-                title="Current Report",
+                f"[italic]{t('msg_waiting_report')}[/italic]",
+                title=t("panel_current_report"),
                 border_style="green",
                 padding=(1, 2),
             )
@@ -389,7 +390,7 @@ def update_display(layout, spinner_text=None):
     stats_table = Table(show_header=False, box=None, padding=(0, 2), expand=True)
     stats_table.add_column("Stats", justify="center")
     stats_table.add_row(
-        f"Tool Calls: {tool_calls_count} | LLM Calls: {llm_calls_count} | Generated Reports: {reports_count}"
+        t("stats_footer", tool_calls=tool_calls_count, llm_calls=llm_calls_count, reports=reports_count)
     )
 
     layout["footer"].update(Panel(stats_table, border_style="grey50"))
@@ -403,20 +404,18 @@ def get_user_selections():
 
     # Create welcome box content
     welcome_content = f"{welcome_ascii}\n"
-    welcome_content += "[bold green]TradingAgents: Multi-Agents LLM Financial Trading Framework - CLI[/bold green]\n\n"
-    welcome_content += "[bold]Workflow Steps:[/bold]\n"
-    welcome_content += "I. Analyst Team → II. Research Team → III. Trader → IV. Risk Management → V. Portfolio Management\n\n"
-    welcome_content += (
-        "[dim]Built by [Tauric Research](https://github.com/TauricResearch)[/dim]"
-    )
+    welcome_content += f"[bold green]{t('welcome_description')}[/bold green]\n\n"
+    welcome_content += f"[bold]{t('welcome_workflow')}[/bold]\n"
+    welcome_content += f"{t('welcome_workflow_steps')}\n\n"
+    welcome_content += f"[dim]{t('welcome_built_by')}[/dim]"
 
     # Create and center the welcome box
     welcome_box = Panel(
         welcome_content,
         border_style="green",
         padding=(1, 2),
-        title="Welcome to TradingAgents",
-        subtitle="Multi-Agents LLM Financial Trading Framework",
+        title=t("welcome_title"),
+        subtitle=t("welcome_subtitle"),
     )
     console.print(Align.center(welcome_box))
     console.print()  # Add a blank line after the welcome box
@@ -426,13 +425,13 @@ def get_user_selections():
         box_content = f"[bold]{title}[/bold]\n"
         box_content += f"[dim]{prompt}[/dim]"
         if default:
-            box_content += f"\n[dim]Default: {default}[/dim]"
+            box_content += f"\n[dim]{t('default_date', date=default) if 'date' in title.lower() else f'Default: {default}'}[/dim]"
         return Panel(box_content, border_style="blue", padding=(1, 2))
 
     # Step 1: Ticker symbol
     console.print(
         create_question_box(
-            "Step 1: Ticker Symbol", "Enter the ticker symbol to analyze", "SPY"
+            t("step_ticker_title"), t("step_ticker_prompt"), t("default_ticker")
         )
     )
     selected_ticker = get_ticker()
@@ -441,8 +440,8 @@ def get_user_selections():
     default_date = datetime.datetime.now().strftime("%Y-%m-%d")
     console.print(
         create_question_box(
-            "Step 2: Analysis Date",
-            "Enter the analysis date (YYYY-MM-DD)",
+            t("step_date_title"),
+            t("step_date_prompt"),
             default_date,
         )
     )
@@ -451,18 +450,18 @@ def get_user_selections():
     # Step 3: Select analysts
     console.print(
         create_question_box(
-            "Step 3: Analysts Team", "Select your LLM analyst agents for the analysis"
+            t("step_analysts_title"), t("step_analysts_prompt")
         )
     )
     selected_analysts = select_analysts()
     console.print(
-        f"[green]Selected analysts:[/green] {', '.join(analyst.value for analyst in selected_analysts)}"
+        f"[green]{t('msg_selected')}[/green] {', '.join(analyst.value for analyst in selected_analysts)}"
     )
 
     # Step 4: Research depth
     console.print(
         create_question_box(
-            "Step 4: Research Depth", "Select your research depth level"
+            t("step_depth_title"), t("step_depth_prompt")
         )
     )
     selected_research_depth = select_research_depth()
@@ -470,7 +469,7 @@ def get_user_selections():
     # Step 5: OpenAI backend
     console.print(
         create_question_box(
-            "Step 5: OpenAI backend", "Select which service to talk to"
+            t("step_provider_title"), t("step_provider_prompt")
         )
     )
     selected_llm_provider, backend_url = select_llm_provider()
@@ -478,7 +477,7 @@ def get_user_selections():
     # Step 6: Thinking agents
     console.print(
         create_question_box(
-            "Step 6: Thinking Agents", "Select your thinking agents for analysis"
+            t("step_thinking_title"), t("step_thinking_prompt")
         )
     )
     selected_shallow_thinker = select_shallow_thinking_agent(selected_llm_provider)
@@ -511,18 +510,16 @@ def get_analysis_date():
             # Validate date format and ensure it's not in the future
             analysis_date = datetime.datetime.strptime(date_str, "%Y-%m-%d")
             if analysis_date.date() > datetime.datetime.now().date():
-                console.print("[red]Error: Analysis date cannot be in the future[/red]")
+                console.print(f"[red]{t('error_future_date')}[/red]")
                 continue
             return date_str
         except ValueError:
-            console.print(
-                "[red]Error: Invalid date format. Please use YYYY-MM-DD[/red]"
-            )
+            console.print(f"[red]{t('error_invalid_date')}[/red]")
 
 
 def display_complete_report(final_state):
     """Display the complete analysis report with team-based panels."""
-    console.print("\n[bold green]Complete Analysis Report[/bold green]\n")
+    console.print(f"\n[bold green]{t('panel_complete_report')}[/bold green]\n")
 
     # I. Analyst Team Reports
     analyst_reports = []
@@ -532,7 +529,7 @@ def display_complete_report(final_state):
         analyst_reports.append(
             Panel(
                 Markdown(final_state["market_report"]),
-                title="Market Analyst",
+                title=t("agent_market"),
                 border_style="blue",
                 padding=(1, 2),
             )
@@ -543,7 +540,7 @@ def display_complete_report(final_state):
         analyst_reports.append(
             Panel(
                 Markdown(final_state["sentiment_report"]),
-                title="Social Analyst",
+                title=t("agent_social"),
                 border_style="blue",
                 padding=(1, 2),
             )
@@ -554,7 +551,7 @@ def display_complete_report(final_state):
         analyst_reports.append(
             Panel(
                 Markdown(final_state["news_report"]),
-                title="News Analyst",
+                title=t("agent_news"),
                 border_style="blue",
                 padding=(1, 2),
             )
@@ -565,7 +562,7 @@ def display_complete_report(final_state):
         analyst_reports.append(
             Panel(
                 Markdown(final_state["fundamentals_report"]),
-                title="Fundamentals Analyst",
+                title=t("agent_fundamentals"),
                 border_style="blue",
                 padding=(1, 2),
             )
@@ -575,7 +572,7 @@ def display_complete_report(final_state):
         console.print(
             Panel(
                 Columns(analyst_reports, equal=True, expand=True),
-                title="I. Analyst Team Reports",
+                title=t("report_title_analyst"),
                 border_style="cyan",
                 padding=(1, 2),
             )
@@ -591,7 +588,7 @@ def display_complete_report(final_state):
             research_reports.append(
                 Panel(
                     Markdown(debate_state["bull_history"]),
-                    title="Bull Researcher",
+                    title=t("agent_bull"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -602,7 +599,7 @@ def display_complete_report(final_state):
             research_reports.append(
                 Panel(
                     Markdown(debate_state["bear_history"]),
-                    title="Bear Researcher",
+                    title=t("agent_bear"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -613,7 +610,7 @@ def display_complete_report(final_state):
             research_reports.append(
                 Panel(
                     Markdown(debate_state["judge_decision"]),
-                    title="Research Manager",
+                    title=t("agent_research_mgr"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -623,7 +620,7 @@ def display_complete_report(final_state):
             console.print(
                 Panel(
                     Columns(research_reports, equal=True, expand=True),
-                    title="II. Research Team Decision",
+                    title=t("report_title_research"),
                     border_style="magenta",
                     padding=(1, 2),
                 )
@@ -635,11 +632,11 @@ def display_complete_report(final_state):
             Panel(
                 Panel(
                     Markdown(final_state["trader_investment_plan"]),
-                    title="Trader",
+                    title=t("agent_trader"),
                     border_style="blue",
                     padding=(1, 2),
                 ),
-                title="III. Trading Team Plan",
+                title=t("report_title_trading"),
                 border_style="yellow",
                 padding=(1, 2),
             )
@@ -655,7 +652,7 @@ def display_complete_report(final_state):
             risk_reports.append(
                 Panel(
                     Markdown(risk_state["risky_history"]),
-                    title="Aggressive Analyst",
+                    title=t("agent_risky"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -666,7 +663,7 @@ def display_complete_report(final_state):
             risk_reports.append(
                 Panel(
                     Markdown(risk_state["safe_history"]),
-                    title="Conservative Analyst",
+                    title=t("agent_safe"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -677,7 +674,7 @@ def display_complete_report(final_state):
             risk_reports.append(
                 Panel(
                     Markdown(risk_state["neutral_history"]),
-                    title="Neutral Analyst",
+                    title=t("agent_neutral"),
                     border_style="blue",
                     padding=(1, 2),
                 )
@@ -687,7 +684,7 @@ def display_complete_report(final_state):
             console.print(
                 Panel(
                     Columns(risk_reports, equal=True, expand=True),
-                    title="IV. Risk Management Team Decision",
+                    title=t("report_title_risk"),
                     border_style="red",
                     padding=(1, 2),
                 )
@@ -699,11 +696,11 @@ def display_complete_report(final_state):
                 Panel(
                     Panel(
                         Markdown(risk_state["judge_decision"]),
-                        title="Portfolio Manager",
+                        title=t("agent_portfolio_mgr"),
                         border_style="blue",
                         padding=(1, 2),
                     ),
-                    title="V. Portfolio Manager Decision",
+                    title=t("report_title_portfolio"),
                     border_style="green",
                     padding=(1, 2),
                 )
@@ -808,13 +805,13 @@ def run_analysis():
         update_display(layout)
 
         # Add initial messages
-        message_buffer.add_message("System", f"Selected ticker: {selections['ticker']}")
+        message_buffer.add_message("System", t("msg_selected_ticker", ticker=selections['ticker']))
         message_buffer.add_message(
-            "System", f"Analysis date: {selections['analysis_date']}"
+            "System", t("msg_analysis_date", date=selections['analysis_date'])
         )
         message_buffer.add_message(
             "System",
-            f"Selected analysts: {', '.join(analyst.value for analyst in selections['analysts'])}",
+            t("msg_selected_analysts", analysts=', '.join(analyst.value for analyst in selections['analysts'])),
         )
         update_display(layout)
 
@@ -834,9 +831,7 @@ def run_analysis():
         update_display(layout)
 
         # Create spinner text
-        spinner_text = (
-            f"Analyzing {selections['ticker']} on {selections['analysis_date']}..."
-        )
+        spinner_text = t("msg_analyzing", ticker=selections['ticker'], date=selections['analysis_date'])
         update_display(layout, spinner_text)
 
         # Initialize state and get graph args
@@ -1086,7 +1081,7 @@ def run_analysis():
             message_buffer.update_agent_status(agent, "completed")
 
         message_buffer.add_message(
-            "Analysis", f"Completed analysis for {selections['analysis_date']}"
+            "Analysis", t("msg_analysis_complete", date=selections['analysis_date'])
         )
 
         # Update final report sections

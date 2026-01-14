@@ -1,7 +1,11 @@
 import questionary
 from typing import List, Optional, Tuple, Dict
+from rich.console import Console
 
 from cli.models import AnalystType
+from tradingagents.i18n import t
+
+console = Console()
 
 ANALYST_ORDER = [
     ("Market Analyst", AnalystType.MARKET),
@@ -14,8 +18,8 @@ ANALYST_ORDER = [
 def get_ticker() -> str:
     """Prompt the user to enter a ticker symbol."""
     ticker = questionary.text(
-        "Enter the ticker symbol to analyze:",
-        validate=lambda x: len(x.strip()) > 0 or "Please enter a valid ticker symbol.",
+        t("prompt_ticker"),
+        validate=lambda x: len(x.strip()) > 0 or t("validate_ticker"),
         style=questionary.Style(
             [
                 ("text", "fg:green"),
@@ -25,7 +29,7 @@ def get_ticker() -> str:
     ).ask()
 
     if not ticker:
-        console.print("\n[red]No ticker symbol provided. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_ticker')}[/red]")
         exit(1)
 
     return ticker.strip().upper()
@@ -46,9 +50,9 @@ def get_analysis_date() -> str:
             return False
 
     date = questionary.text(
-        "Enter the analysis date (YYYY-MM-DD):",
+        t("prompt_date"),
         validate=lambda x: validate_date(x.strip())
-        or "Please enter a valid date in YYYY-MM-DD format.",
+        or t("validate_date"),
         style=questionary.Style(
             [
                 ("text", "fg:green"),
@@ -58,7 +62,7 @@ def get_analysis_date() -> str:
     ).ask()
 
     if not date:
-        console.print("\n[red]No date provided. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_date')}[/red]")
         exit(1)
 
     return date.strip()
@@ -67,12 +71,12 @@ def get_analysis_date() -> str:
 def select_analysts() -> List[AnalystType]:
     """Select analysts using an interactive checkbox."""
     choices = questionary.checkbox(
-        "Select Your [Analysts Team]:",
+        t("prompt_analysts"),
         choices=[
             questionary.Choice(display, value=value) for display, value in ANALYST_ORDER
         ],
-        instruction="\n- Press Space to select/unselect analysts\n- Press 'a' to select/unselect all\n- Press Enter when done",
-        validate=lambda x: len(x) > 0 or "You must select at least one analyst.",
+        instruction=t("instruction_checkbox"),
+        validate=lambda x: len(x) > 0 or t("validate_analysts"),
         style=questionary.Style(
             [
                 ("checkbox-selected", "fg:green"),
@@ -84,7 +88,7 @@ def select_analysts() -> List[AnalystType]:
     ).ask()
 
     if not choices:
-        console.print("\n[red]No analysts selected. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_analysts')}[/red]")
         exit(1)
 
     return choices
@@ -95,17 +99,17 @@ def select_research_depth() -> int:
 
     # Define research depth options with their corresponding values
     DEPTH_OPTIONS = [
-        ("Shallow - Quick research, few debate and strategy discussion rounds", 1),
-        ("Medium - Middle ground, moderate debate rounds and strategy discussion", 3),
-        ("Deep - Comprehensive research, in depth debate and strategy discussion", 5),
+        (t("depth_shallow"), 1),
+        (t("depth_medium"), 3),
+        (t("depth_deep"), 5),
     ]
 
     choice = questionary.select(
-        "Select Your [Research Depth]:",
+        t("prompt_depth"),
         choices=[
             questionary.Choice(display, value=value) for display, value in DEPTH_OPTIONS
         ],
-        instruction="\n- Use arrow keys to navigate\n- Press Enter to select",
+        instruction=t("instruction_select"),
         style=questionary.Style(
             [
                 ("selected", "fg:yellow noinherit"),
@@ -116,7 +120,7 @@ def select_research_depth() -> int:
     ).ask()
 
     if choice is None:
-        console.print("\n[red]No research depth selected. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_depth')}[/red]")
         exit(1)
 
     return choice
@@ -156,12 +160,12 @@ def select_shallow_thinking_agent(provider) -> str:
     }
 
     choice = questionary.select(
-        "Select Your [Quick-Thinking LLM Engine]:",
+        t("prompt_shallow_thinker"),
         choices=[
             questionary.Choice(display, value=value)
             for display, value in SHALLOW_AGENT_OPTIONS[provider.lower()]
         ],
-        instruction="\n- Use arrow keys to navigate\n- Press Enter to select",
+        instruction=t("instruction_select"),
         style=questionary.Style(
             [
                 ("selected", "fg:magenta noinherit"),
@@ -172,9 +176,7 @@ def select_shallow_thinking_agent(provider) -> str:
     ).ask()
 
     if choice is None:
-        console.print(
-            "\n[red]No shallow thinking llm engine selected. Exiting...[/red]"
-        )
+        console.print(f"\n[red]{t('error_no_shallow')}[/red]")
         exit(1)
 
     return choice
@@ -218,12 +220,12 @@ def select_deep_thinking_agent(provider) -> str:
     }
     
     choice = questionary.select(
-        "Select Your [Deep-Thinking LLM Engine]:",
+        t("prompt_deep_thinker"),
         choices=[
             questionary.Choice(display, value=value)
             for display, value in DEEP_AGENT_OPTIONS[provider.lower()]
         ],
-        instruction="\n- Use arrow keys to navigate\n- Press Enter to select",
+        instruction=t("instruction_select"),
         style=questionary.Style(
             [
                 ("selected", "fg:magenta noinherit"),
@@ -234,7 +236,7 @@ def select_deep_thinking_agent(provider) -> str:
     ).ask()
 
     if choice is None:
-        console.print("\n[red]No deep thinking llm engine selected. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_deep')}[/red]")
         exit(1)
 
     return choice
@@ -251,12 +253,12 @@ def select_llm_provider() -> tuple[str, str]:
     ]
     
     choice = questionary.select(
-        "Select your LLM Provider:",
+        t("prompt_provider"),
         choices=[
             questionary.Choice(display, value=(display, value))
             for display, value in BASE_URLS
         ],
-        instruction="\n- Use arrow keys to navigate\n- Press Enter to select",
+        instruction=t("instruction_select"),
         style=questionary.Style(
             [
                 ("selected", "fg:magenta noinherit"),
@@ -267,10 +269,10 @@ def select_llm_provider() -> tuple[str, str]:
     ).ask()
     
     if choice is None:
-        console.print("\n[red]no OpenAI backend selected. Exiting...[/red]")
+        console.print(f"\n[red]{t('error_no_provider')}[/red]")
         exit(1)
     
     display_name, url = choice
-    print(f"You selected: {display_name}\tURL: {url}")
+    print(t("msg_you_selected", name=display_name, url=url))
     
     return display_name, url
