@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  tradingagents:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tradingagents:latest
+    container_name: tradingagents
+    
+    # Environment variables - configure these for your setup
+    environment:
+      # Required API Keys
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY}
+      
+      # Optional: Directory configurations
+      - TRADINGAGENTS_RESULTS_DIR=${TRADINGAGENTS_RESULTS_DIR:-/app/results}
+      - TRADINGAGENTS_DATA_DIR=${TRADINGAGENTS_DATA_DIR:-/app/data}
+      - TRADINGAGENTS_DATA_CACHE_DIR=${TRADINGAGENTS_DATA_CACHE_DIR:-/app/tradingagents/dataflows/data_cache}
+      
+      # Optional: LLM configurations
+      - TRADINGAGENTS_LLM_PROVIDER=${TRADINGAGENTS_LLM_PROVIDER:-opendeepseek-chat}
+      - TRADINGAGENTS_QUICK_THINK_LLM=${TRADINGAGENTS_QUICK_THINK_LLM:-deepseek-chat}
+      - TRADINGAGENTS_BACKEND_URL=${TRADINGAGENTS_BACKEND_URL:-https://api.deepseeki}
+      - TRADINGAGENTS_BACKEND_URL=${TRADINGAGENTS_BACKEND_URL:-https://api.openai.com/v1}
+      
+      # Optional: Debate and discussion settings
+      - TRADINGAGENTS_MAX_DEBATE_ROUNDS=${TRADINGAGENTS_MAX_DEBATE_ROUNDS:-1}
+      - TRADINGAGENTS_MAX_RISK_DISCUSS_ROUNDS=${TRADINGAGENTS_MAX_RISK_DISCUSS_ROUNDS:-1}
+      - TRADINGAGENTS_MAX_RECUR_LIMIT=${TRADINGAGENTS_MAX_RECUR_LIMIT:-100}
+      
+      # Optional: Data vendor configurations
+      - TRADINGAGENTS_CORE_STOCK_APIS=${TRADINGAGENTS_CORE_STOCK_APIS:-yfinance}
+      - TRADINGAGENTS_TECHNICAL_INDICATORS=${TRADINGAGENTS_TECHNICAL_INDICATORS:-yfinance}
+      - TRADINGAGENTS_FUNDAMENTAL_DATA=${TRADINGAGENTS_FUNDAMENTAL_DATA:-alpha_vantage}
+      - TRADINGAGENTS_NEWS_DATA=${TRADINGAGENTS_NEWS_DATA:-alpha_vantage}
+    
+    # Volumes for persistent data
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - tradingagents-cache:/app/tradingagents/dataflows/data_cache
+    
+    # Network mode
+    network_mode: bridge
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Interactive mode for CLI
+    stdin_open: true
+    tty: true
+    
+    # Resource limits to optimize memory usage
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+    
+    # Logging configuration to limit disk usage
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  tradingagents-cache:
+    driver: local
