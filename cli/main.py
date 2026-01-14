@@ -29,6 +29,7 @@ from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.i18n import t
 from cli.models import AnalystType
 from cli.utils import *
+from cli.json_output import init_json_emitter, get_json_emitter
 
 console = Console()
 
@@ -79,20 +80,32 @@ class MessageBuffer:
     def add_message(self, message_type, content):
         timestamp = datetime.datetime.now().strftime("%H:%M:%S")
         self.messages.append((timestamp, message_type, content))
+        # Emit JSON event
+        json_emitter = get_json_emitter()
+        json_emitter.emit_log(message_type, content, self.current_agent)
 
     def add_tool_call(self, tool_name, args):
         timestamp = datetime.datetime.now().strftime("%H:%M:%S")
         self.tool_calls.append((timestamp, tool_name, args))
+        # Emit JSON event
+        json_emitter = get_json_emitter()
+        json_emitter.emit_tool_call(tool_name, args, self.current_agent)
 
     def update_agent_status(self, agent, status):
         if agent in self.agent_status:
             self.agent_status[agent] = status
             self.current_agent = agent
+            # Emit JSON event
+            json_emitter = get_json_emitter()
+            json_emitter.emit_status(agent, status)
 
     def update_report_section(self, section_name, content):
         if section_name in self.report_sections:
             self.report_sections[section_name] = content
             self._update_current_report()
+            # Emit JSON event
+            json_emitter = get_json_emitter()
+            json_emitter.emit_report(section_name, content)
 
     def _update_current_report(self):
         # For the panel display, only show the most recently updated section
@@ -732,9 +745,38 @@ def extract_content_string(content):
     else:
         return str(content)
 
-def run_analysis():
-    # First get all user selections
-    selections = get_user_selections()
+def run_analysis(json_mode: bool = False, cli_ticker: Optional[str] = None, cli_date: Optional[str] = None):
+    """
+    运行分析
+    
+    Args:
+        json_mode: 是否使用JSON输出模式
+        cli_ticker: 命令行提供的股票代码（可选）
+        cli_date: 命令行提供的分析日期（可选）
+    """
+    # Get JSON emitter
+    json_emitter = get_json_emitter()
+    
+    # If JSON mode and CLI args provided, skip interactive selection
+    if json_mode and cli_ticker and cli_date:
+        selections = {
+            "ticker": cli_ticker,
+            "analysis_date": cli_date,
+            "analysts": [AnalystType.MARKET, AnalystType.SOCIAL, AnalystType.NEWS, AnalystType.FUNDAMENTALS],
+            "research_depth": 1,
+            "llm_provider": "openai",
+            "backend_url": None,
+            "shallow_thinker": "gpt-4o-mini",
+            "deep_thinker": "gpt-4o-mini",
+        }
+        json_emitter.emit_init(cli_ticker, cli_date, {
+            "analysts": [a.value for a in selections["analysts"]],
+            "research_depth": selections["research_depth"],
+            "llm_provider": selections["llm_provider"]
+        })
+    else:
+        # First get all user selections (interactive mode)
+        selections = get_user_selections()
 
     # Create config with selected research depth
     config = DEFAULT_CONFIG.copy()
@@ -797,7 +839,82 @@ def run_analysis():
     message_buffer.add_tool_call = save_tool_call_decorator(message_buffer, "add_tool_call")
     message_buffer.update_report_section = save_report_section_decorator(message_buffer, "update_report_section")
 
-    # Now start the display layout
+    # In JSON mode, skip Rich UI display
+    if json_mode:
+        # Run without Rich UI  
+        json_emitter.emit_log("System", t("msg_selected_ticker", ticker=selections['ticker']))
+        json_emitter.emit_log("System", t("msg_analysis_date", date=selections['analysis_date']))
+        json_emitter.emit_log("System", t("msg_selected_analysts", analysts=', '.join(analyst.value for analyst in selections['analysts'])))
+        
+        # Reset agent statuses
+        for agent in message_buffer.agent_status:
+            message_buffer.update_agent_status(agent, "pending")
+
+        # Reset report sections
+        for section in message_buffer.report_sections:
+            message_buffer.report_sections[section] = None
+        message_buffer.current_report = None
+        message_buffer.final_report = None
+
+        # Update agent status to in_progress for the first analyst
+        first_analyst = f"{selections['analysts'][0].value.capitalize()} Analyst"
+        message_buffer.update_agent_status(first_analyst, "in_progress")
+
+        # Initialize state and get graph args
+        init_agent_state = graph.propagator.create_initial_state(
+            selections["ticker"], selections["analysis_date"]
+        )
+        args = graph.propagator.get_graph_args()
+
+        # Stream the analysis without UI - just use the existing stream processing
+        # The MessageBuffer methods will emit JSON events automatically
+        for chunk in graph.graph.stream(init_agent_state, **args):
+            # Process chunk (same logic as Rich UI mode, but without display updates)
+            if len(chunk["messages"]) > 0:
+                last_message = chunk["messages"][-1]
+                if hasattr(last_message, "content"):
+                    content = extract_content_string(last_message.content)
+                    msg_type = "Reasoning"
+                else:
+                    content = str(last_message)
+                    msg_type = "System"
+                message_buffer.add_message(msg_type, content)
+                
+                if hasattr(last_message, "tool_calls"):
+                    for tool_call in last_message.tool_calls:
+                        if isinstance(tool_call, dict):
+                            message_buffer.add_tool_call(tool_call["name"], tool_call["args"])
+                        else:
+                            message_buffer.add_tool_call(tool_call.name, tool_call.args)
+            
+            # Process reports (simplified version)
+            if "market_report" in chunk and chunk["market_report"]:
+                message_buffer.update_report_section("market_report", chunk["market_report"])
+                message_buffer.update_agent_status("Market Analyst", "completed")
+            if "sentiment_report" in chunk and chunk["sentiment_report"]:
+                message_buffer.update_report_section("sentiment_report", chunk["sentiment_report"])
+                message_buffer.update_agent_status("Social Analyst", "completed")
+            if "news_report" in chunk and chunk["news_report"]:
+                message_buffer.update_report_section("news_report", chunk["news_report"])
+                message_buffer.update_agent_status("News Analyst", "completed")
+            if "fundamentals_report" in chunk and chunk["fundamentals_report"]:
+                message_buffer.update_report_section("fundamentals_report", chunk["fundamentals_report"])
+                message_buffer.update_agent_status("Fundamentals Analyst", "completed")
+            if "trader_investment_plan" in chunk and chunk["trader_investment_plan"]:
+                message_buffer.update_report_section("trader_investment_plan", chunk["trader_investment_plan"])
+            if "final_trade_decision" in chunk and chunk["final_trade_decision"]:
+                message_buffer.update_report_section("final_trade_decision", chunk["final_trade_decision"])
+                message_buffer.update_agent_status("Portfolio Manager", "completed")
+        
+        # Emit complete event
+        if message_buffer.final_report:
+            json_emitter.emit_complete(message_buffer.final_report)
+        else:
+            json_emitter.emit_complete("Analysis completed")
+        
+        return
+
+    # Now start the display layout (Rich UI mode)
     layout = create_layout()
 
     with Live(layout, refresh_per_second=4) as live:
@@ -1096,8 +1213,28 @@ def run_analysis():
 
 
 @app.command()
-def analyze():
-    run_analysis()
+@app.command()
+def analyze(
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Enable JSON output mode for web interface integration"
+    ),
+    ticker: Optional[str] = typer.Option(
+        None,
+        "--ticker",
+        help="Stock ticker symbol (e.g., NVDA, SPY)"
+    ),
+    date: Optional[str] = typer.Option(
+        None,
+        "--date",
+        help="Analysis date in YYYY-MM-DD format"
+    )
+):
+    """Run trading analysis with interactive CLI or JSON output mode."""
+    # Initialize JSON emitter based on mode
+    init_json_emitter(enabled=json_output)
+    run_analysis(json_mode=json_output, cli_ticker=ticker, cli_date=date)
 
 
 if __name__ == "__main__":

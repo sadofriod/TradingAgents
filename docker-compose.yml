@@ -1,59 +1,54 @@
 version: '3.8'
 
 services:
+  # Python CLI Service (TradingAgents Core)
   tradingagents:
     build:
       context: .
       dockerfile: Dockerfile
     image: tradingagents:latest
-    container_name: tradingagents
+    container_name: tradingagents-cli
     
-    # Environment variables - configure these for your setup
     environment:
       # Required API Keys
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
-      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-}
       
-      # Optional: Directory configurations
-      - TRADINGAGENTS_RESULTS_DIR=${TRADINGAGENTS_RESULTS_DIR:-/app/results}
-      - TRADINGAGENTS_DATA_DIR=${TRADINGAGENTS_DATA_DIR:-/app/data}
-      - TRADINGAGENTS_DATA_CACHE_DIR=${TRADINGAGENTS_DATA_CACHE_DIR:-/app/tradingagents/dataflows/data_cache}
+      # Directory configurations
+      - TRADINGAGENTS_RESULTS_DIR=/app/results
+      - TRADINGAGENTS_DATA_DIR=/app/data
+      - TRADINGAGENTS_DATA_CACHE_DIR=/app/tradingagents/dataflows/data_cache
       
-      # Optional: LLM configurations
-      - TRADINGAGENTS_LLM_PROVIDER=${TRADINGAGENTS_LLM_PROVIDER:-opendeepseek-chat}
-      - TRADINGAGENTS_QUICK_THINK_LLM=${TRADINGAGENTS_QUICK_THINK_LLM:-deepseek-chat}
-      - TRADINGAGENTS_BACKEND_URL=${TRADINGAGENTS_BACKEND_URL:-https://api.deepseeki}
+      # LLM configurations
+      - TRADINGAGENTS_LLM_PROVIDER=${TRADINGAGENTS_LLM_PROVIDER:-openai}
+      - TRADINGAGENTS_QUICK_THINK_LLM=${TRADINGAGENTS_QUICK_THINK_LLM:-gpt-4o-mini}
+      - TRADINGAGENTS_DEEP_THINK_LLM=${TRADINGAGENTS_DEEP_THINK_LLM:-gpt-4o-mini}
       - TRADINGAGENTS_BACKEND_URL=${TRADINGAGENTS_BACKEND_URL:-https://api.openai.com/v1}
       
-      # Optional: Debate and discussion settings
+      # Debate settings
       - TRADINGAGENTS_MAX_DEBATE_ROUNDS=${TRADINGAGENTS_MAX_DEBATE_ROUNDS:-1}
       - TRADINGAGENTS_MAX_RISK_DISCUSS_ROUNDS=${TRADINGAGENTS_MAX_RISK_DISCUSS_ROUNDS:-1}
-      - TRADINGAGENTS_MAX_RECUR_LIMIT=${TRADINGAGENTS_MAX_RECUR_LIMIT:-100}
       
-      # Optional: Data vendor configurations
+      # Data vendors
       - TRADINGAGENTS_CORE_STOCK_APIS=${TRADINGAGENTS_CORE_STOCK_APIS:-yfinance}
       - TRADINGAGENTS_TECHNICAL_INDICATORS=${TRADINGAGENTS_TECHNICAL_INDICATORS:-yfinance}
       - TRADINGAGENTS_FUNDAMENTAL_DATA=${TRADINGAGENTS_FUNDAMENTAL_DATA:-alpha_vantage}
       - TRADINGAGENTS_NEWS_DATA=${TRADINGAGENTS_NEWS_DATA:-alpha_vantage}
     
-    # Volumes for persistent data
     volumes:
       - ./results:/app/results
       - ./data:/app/data
       - tradingagents-cache:/app/tradingagents/dataflows/data_cache
+      - python-cli:/python-cli:ro
     
-    # Network mode
-    network_mode: bridge
+    networks:
+      - tradingagents-network
     
-    # Restart policy
     restart: unless-stopped
-    
-    # Interactive mode for CLI
     stdin_open: true
     tty: true
     
-    # Resource limits to optimize memory usage
     deploy:
       resources:
         limits:
@@ -63,7 +58,81 @@ services:
           memory: 512M
           cpus: '0.5'
     
-    # Logging configuration to limit disk usage
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Node.js Backend Service
+  backend:
+    build:
+      context: ./web/backend
+      dockerfile: Dockerfile
+    image: tradingagents-backend:latest
+    container_name: tradingagents-backend
+    
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DATABASE_URL=file:/app/data/dev.db
+      - PYTHON_CLI_PATH=/python-cli/cli/main.py
+      # Pass through API keys for Python CLI
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-}
+    
+    volumes:
+      - backend-data:/app/data
+      - python-cli:/python-cli:ro
+    
+    networks:
+      - tradingagents-network
+    
+    restart: unless-stopped
+    
+    depends_on:
+      - tradingagents
+    
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/api/analysis"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # React Frontend Service
+  frontend:
+    build:
+      context: ./web/frontend
+      dockerfile: Dockerfile
+    image: tradingagents-frontend:latest
+    container_name: tradingagents-frontend
+    
+    ports:
+      - "3000:80"
+    
+    networks:
+      - tradingagents-network
+    
+    restart: unless-stopped
+    
+    depends_on:
+      - backend
+    
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    
     logging:
       driver: "json-file"
       options:
@@ -73,3 +142,15 @@ services:
 volumes:
   tradingagents-cache:
     driver: local
+  backend-data:
+    driver: local
+  python-cli:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${PWD}
+      o: bind
+
+networks:
+  tradingagents-network:
+    driver: bridge

@@ -43,7 +43,7 @@
 
 <div align="center">
 
-🚀 [TradingAgents](#tradingagents-framework) | ⚡ [Installation & CLI](#installation-and-cli) | 🎬 [Demo](https://www.youtube.com/watch?v=90gr5lwjIho) | 📦 [Package Usage](#tradingagents-package) | 🤝 [Contributing](#contributing) | 📄 [Citation](#citation)
+🚀 [TradingAgents](#tradingagents-framework) | ⚡ [Installation & CLI](#installation-and-cli) | 🌐 [Web Interface](#web-interface-new-) | 🎬 [Demo](https://www.youtube.com/watch?v=90gr5lwjIho) | 📦 [Package Usage](#tradingagents-package) | 🤝 [Contributing](#contributing) | 📄 [Citation](#citation)
 
 </div>
 
@@ -150,6 +150,32 @@ An interface will appear showing results as they load, letting you track the age
 <p align="center">
   <img src="assets/cli/cli_transaction.png" width="100%" style="display: inline-block; margin: 0 2%;">
 </p>
+
+### Web Interface (NEW! 🎉)
+
+We now provide a modern web interface for TradingAgents! Built with React + TypeScript and Node.js, it offers:
+
+- **Interactive SPA** - Submit analysis tasks through a web browser
+- **Real-time Updates** - WebSocket-powered live progress tracking
+- **History Tracking** - View and replay past analyses
+- **Internationalization** - Full support for English and Chinese (中文)
+- **Mobile-Ready** - Responsive design for all devices
+
+Quick start:
+```bash
+cd web
+./setup.sh                    # One-time setup
+
+# Start backend (Terminal 1)
+cd backend && npm run dev
+
+# Start frontend (Terminal 2)
+cd frontend && npm run dev
+
+# Open http://localhost:3000
+```
+
+For detailed documentation, see [web/README.md](web/README.md).
 
 ## TradingAgents Package
 
